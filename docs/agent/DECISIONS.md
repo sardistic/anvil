@@ -26,3 +26,8 @@
 - A manifest and one PNG icon were added because an installed page is the only full-screen route on iPhone. No service worker: updates must stay immediate.
 - A flick is a change of pitch over a short window and re-arms only after the phone settles, so the return swing is not a second jump. Weather and depth follow the lean even with TILT off, and respect reduced motion.
 - The sardistic.com badge is restyled from this page; the shared transit script is not changed.
+
+## 2026-12-28 — Phone play
+- Portrait shows a narrower slice of the same world (250 of 400 units) at a larger scale; the level and physics are identical in both views, so scores stay comparable.
+- Instructions are taught where they first matter, not on the title screen, and are remembered per device.
+- Any tap outside a control jumps. A flick must be firm (26 degrees in 130 ms) because false jumps are worse than missed ones. A tap and a flick together climb to a fixed height, whatever the order or timing.

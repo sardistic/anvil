@@ -56,6 +56,18 @@
   [data-sgs-badge].open span{max-width:160px;opacity:1}
   #hint{position:absolute;top:100%;left:0;right:0;padding:14px 12px;text-align:center;font-size:12px;line-height:1.5;letter-spacing:.1em;background:#000}
   #hint.show{display:block}
+  /* portrait: a narrower slice of the street, drawn larger */
+  body.narrow #screen{width:min(100vw,calc((100vh - 210px)*1.1111));height:auto;aspect-ratio:250/225}
+  @supports (height:100dvh){body.narrow #screen{width:min(100vw,calc((100dvh - 210px)*1.1111))}}
+  body:not(.playing) #tpause{display:none}
+  #menu,#share{display:none;font:bold 13px "Courier New",monospace;letter-spacing:.12em;color:#fff}
+  #menu button,#share{font:inherit;letter-spacing:inherit;border-radius:0;margin:0;cursor:pointer;touch-action:manipulation}
+  body.paused #menu{display:flex;position:fixed;inset:0;z-index:5;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(0,0,0,.78)}
+  #menu b{font-size:20px;letter-spacing:.35em;margin:0 -.35em 8px 0}
+  #menu button{width:220px;height:46px;color:#fff;background:#000;border:1px solid #fff}
+  #menu button:first-of-type,#menu button.on{color:#000;background:#fff}
+  #menu button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+  body.board #share{display:block;position:absolute;z-index:2;right:3%;top:2.5%;height:36px;min-width:84px;padding:0 10px;color:#fff;background:#000;border:0}
   body.soft #c{image-rendering:auto} /* shrunk below 1:1, hard pixels turn the dither into a checkerboard */
   @media (max-width:374px){#pad i{width:58px} #acts{gap:8px} #acts button{width:66px;height:66px}}
   @media (orientation:landscape){#hint{top:auto;bottom:0;z-index:3}}
@@ -71,26 +83,34 @@
 <body>
 <div id="wrap"><div id="screen"><canvas id="c"></canvas><canvas id="fx"></canvas><div id="crt"></div>
 <form id="nameform"><input id="namein" maxlength="12" placeholder="YOUR NAME" aria-label="Your name" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="submit">SAVE</button></form>
+<button id="share" type="button">SHARE</button>
 <div id="hint" role="status"></div>
 </div></div>
 <div id="touch">
-  <div id="util"><button id="tfull" type="button" tabindex="-1">FULL</button><button id="ttilt" type="button" tabindex="-1" aria-pressed="false">TILT</button><button id="tmute" type="button" tabindex="-1">MUTE</button><button id="trestart" type="button" tabindex="-1">RESTART</button></div>
+  <div id="util"><button id="tfull" type="button" tabindex="-1">FULL</button><button id="ttilt" type="button" tabindex="-1" aria-pressed="false">TILT</button><button id="tpause" type="button" tabindex="-1">PAUSE</button></div>
   <div id="pad" aria-label="Move left or right"><i>&lt;</i><i>&gt;</i></div>
   <div id="acts"><button id="tdash" type="button" tabindex="-1">DASH</button><button id="tjump" type="button" tabindex="-1">JUMP</button></div>
 </div>
-<div id="help">&larr;&rarr; / A D MOVE &nbsp; SPACE JUMP &nbsp; SHIFT / X DASH &nbsp; M MUTE &nbsp; F FULL SCREEN &nbsp; R RESTART</div>
+<div id="menu" role="dialog" aria-label="Paused"><b>PAUSED</b>
+  <button id="mresume" type="button">RESUME</button>
+  <button id="tmute" type="button">SOUND: ON</button>
+  <button id="tbuzz" type="button">VIBRATION: ON</button>
+  <button id="trestart" type="button">RESTART</button>
+</div>
+<div id="help">&larr;&rarr; / A D MOVE &nbsp; SPACE JUMP &nbsp; SHIFT / X DASH &nbsp; P PAUSE &nbsp; M MUTE &nbsp; F FULL SCREEN &nbsp; R RESTART</div>
 <script data-cfasync="false">
 // ================================================================
 //  ANVIL - a short monochrome walk toward the upload.
 //  World units: 400x225. Rendered at 2x (800x450) in grayscale,
 //  then a static 4x4 Bayer dither makes it 1-bit ink.
 // ================================================================
-const W = 400, H = 225, GROUND = 190;
+let W = 400; // world units across the view: 400, or 250 on a phone held upright
+const H = 225, GROUND = 190;
 let S = 3, BW, BH, out;
 const disp = document.getElementById('c');
 const dctx = disp.getContext('2d');
 // colour glow overlay: the only colour in the game, reserved for rare powers
-const fx = document.getElementById('fx'); fx.width = 800; fx.height = 450; const fxc = fx.getContext('2d');
+const fx = document.getElementById('fx'); fx.width = W * 2; fx.height = H * 2; const fxc = fx.getContext('2d');
 const buf = document.createElement('canvas');
 const ctx = buf.getContext('2d', { willReadFrequently: true });
 function setScale(s) { S = s; BW = W * S; BH = H * S; disp.width = buf.width = BW; disp.height = buf.height = BH; out = dctx.createImageData(BW, BH); }
@@ -107,10 +127,18 @@ const R = (a, b) => a + rnd() * (b - a);
 
 // ---------- input ----------
 const keys = {};
+const UI = '#util,#menu,#share,#nameform,[data-sgs-badge]'; // taps here never reach the game
+let paused = false, dirty = true;
 let anyKey = false, jumpBuf = 0, coyote = 0, dashBuf = 0;
 addEventListener('keydown', e => {
   if (e.target === nameIn) return; // the on-screen keyboard types into the field itself
   setTouch(false);
+  if (paused) { // the menu's own buttons take Enter, Space and Tab
+    const q = e.key.toLowerCase();
+    if (e.repeat || e.ctrlKey || e.metaKey) return;
+    if (q === 'p' || q === 'escape') setPaused(false); else if (q === 'm') toggleMute(); else if (q === 'f') toggleFull(); else if (q === 'r') restart();
+    return;
+  }
   if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
   const k = e.key.toLowerCase(); keys[k] = true; anyKey = true;
   if ([' ','arrowup','w'].includes(k) && !e.repeat) jumpBuf = 8;
@@ -122,6 +150,7 @@ addEventListener('keydown', e => {
     else if (e.key.length === 1 && /[a-z0-9 _.\-]/i.test(e.key) && nameBuf.length < 12) nameBuf += e.key.toUpperCase();
     e.preventDefault(); return;
   }
+  if ((k === 'p' || k === 'escape') && !e.repeat) setPaused(true);
   if (k === 'f' && !e.repeat && !e.ctrlKey && !e.metaKey) toggleFull();
   if (k === 'r' && !(state === 'ending' && endPhase === 'sending')) reset(true);
   startAudio();
@@ -129,13 +158,17 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') setTouch(true);
-  if (e.target.closest && e.target.closest('#util,#nameform,[data-sgs-badge]')) return;
+  if (e.target.closest && e.target.closest(UI)) return;
   if (touchMode && state === 'ending' && endPhase === 'board' && performance.now() - boardAt > 700) reset(true);
+  if (e.pointerType === 'touch' && state === 'play' && !(e.target.closest && e.target.closest('#pad,#acts'))) { tapPtrs.add(e.pointerId); pressJump('tap'); }
   anyKey = true; startAudio();
 });
+// tapping anywhere that is not a control jumps; holding the tap jumps higher, like the button
+const tapPtrs = new Set();
+['pointerup', 'pointercancel'].forEach(n => addEventListener(n, e => tapPtrs.delete(e.pointerId)));
 const left  = () => keys['arrowleft'] || keys['a'] || touch.left || (tilt.dir < 0 && !touch.right);
 const right = () => keys['arrowright'] || keys['d'] || touch.right || (tilt.dir > 0 && !touch.left);
-const jumpK = () => keys[' '] || keys['arrowup'] || keys['w'] || touch.jump || tilt.hold > 0;
+const jumpK = () => keys[' '] || keys['arrowup'] || keys['w'] || touch.jump || tapPtrs.size > 0 || tilt.hold > 0;
 
 // ---------- motion: gravity on the screen's own axes, so portrait and both landscapes read the same ----------
 // sense drives the weather and depth whenever the sensor is available; TILT also hands it the walking and jumping
@@ -143,7 +176,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const sense = { seen: false, tx: 0, ty: 0, x: 0, y: 0, rest: null, hist: [] }; // x, y: eased -1..1
 const tilt = { on: false, dir: 0, amt: 0, hold: 0, armed: true, last: 0 };
 const TILT_START = 7, TILT_STOP = 4, TILT_FULL = 20; // degrees; start > stop so it does not flutter
-const FLICK_DEG = 12, FLICK_MS = 130, FLICK_REST = 4, FLICK_GAP = 380; // a jump is a 12 degree snap inside 130 ms
+const FLICK_DEG = 26, FLICK_MS = 130, FLICK_REST = 6, FLICK_GAP = 380; // a jump is a firm 26 degree snap inside 130 ms
 function screenAngle() { const o = screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
 function onTilt(e) {
   if (e.beta === null || e.gamma === null) return;
@@ -166,8 +199,20 @@ function onTilt(e) {
   h.push([t, pitch]); while (h.length > 2 && t - h[1][0] > FLICK_MS) h.shift();
   let move = 0; for (const q of h) move = Math.max(move, Math.abs(wrap(pitch - q[1])));
   if (!tilt.on || m > 65) return;
-  if (tilt.armed && move > FLICK_DEG) { tilt.armed = false; tilt.last = t; jumpBuf = 8; tilt.hold = 18; }
+  if (tilt.armed && move > FLICK_DEG) { tilt.armed = false; tilt.last = t; tilt.hold = 18; pressJump('flick'); }
   else if (!tilt.armed && move < FLICK_REST && t - tilt.last > FLICK_GAP) tilt.armed = true;
+}
+// a tap and a flick within a quarter second of each other, in either order, make one higher jump
+const COMBO = 15, BOOST_RISE = 84; // frames; world units climbed (a full jump is 63)
+let jumpY = 0, lastTap = -99, lastFlick = -99, jumpedAt = -99, boost = 0, boosted = false;
+function pressJump(kind) {
+  const other = kind === 'tap' ? lastFlick : lastTap;
+  if (kind === 'tap') lastTap = frames; else lastFlick = frames;
+  if (frames - other < COMBO) {
+    boost = 10; lastTap = lastFlick = -99; tilt.hold = 22;
+    if (frames - jumpedAt < COMBO) return; // already in the air from the first half: lift it, do not spend a second jump
+  }
+  jumpBuf = 8;
 }
 // safe to call any time: iOS just stays silent until permission is given, so attach again after that
 function listenMotion() { removeEventListener('deviceorientation', onTilt); addEventListener('deviceorientation', onTilt); }
@@ -209,7 +254,7 @@ function toggleFull() {
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(n => document.addEventListener(n, () => { $('tfull').textContent = fullEl() ? 'EXIT' : 'FULL'; if (!fullEl()) autoFull = false; }));
 // the tap that starts the game also opens it up, once; leaving full screen is respected
 addEventListener('pointerup', e => {
-  if (e.pointerType !== 'touch' || !autoFull || (e.target.closest && e.target.closest('#util,#nameform,[data-sgs-badge]'))) return;
+  if (e.pointerType !== 'touch' || !autoFull || (e.target.closest && e.target.closest(UI))) return;
   autoFull = false; if (fullEl() || installed()) return;
   if (canFull) enterFull(); else if (innerHeight > innerWidth) hint('TURN YOUR PHONE SIDEWAYS FOR A BIGGER PICTURE', 5000);
 });
@@ -223,6 +268,34 @@ addEventListener('click', e => { // on window, capturing: runs before the transi
   if (b.classList.contains('open')) return;
   e.preventDefault(); e.stopPropagation(); b.classList.add('open'); badgeT = setTimeout(closeBadge, 5000);
 }, true);
+
+// ---------- vibration: follows the sound effects that mean contact (Android; iPhones have no web vibration) ----------
+const BUZZ = { dash: 12, stomp: 28, hit: [45, 30, 70], heal: [10, 40, 10], upload: 160 };
+const canBuzz = !!navigator.vibrate;
+let buzzOn = true; try { buzzOn = localStorage.getItem('anvil.buzz') !== 'off'; } catch (e) {}
+function buzz(p) { if (p && canBuzz && buzzOn && touchMode) { try { navigator.vibrate(p); } catch (e) {} } }
+function buzzLabel() { $('tbuzz').textContent = 'VIBRATION: ' + (buzzOn ? 'ON' : 'OFF'); }
+function toggleBuzz() { buzzOn = !buzzOn; try { localStorage.setItem('anvil.buzz', buzzOn ? 'on' : 'off'); } catch (e) {} buzzLabel(); buzz(28); }
+
+// ---------- pause ----------
+function setPaused(on) {
+  if (on === paused || (on && state !== 'play')) return;
+  paused = on; dirty = true; document.body.classList.toggle('paused', on);
+  releaseTouch(); for (const k in keys) keys[k] = false; jumpBuf = dashBuf = 0; resetFlick();
+  if (on) { if (AC) AC.suspend().catch(() => {}); if (!touchMode) $('mresume').focus(); }
+  else { disarm(); lastBeatTime = performance.now(); resumeAudio(); if (document.activeElement) document.activeElement.blur(); }
+}
+
+function restart() { reset(true); anyKey = true; } // straight into a new run, not back to the title
+
+// ---------- share ----------
+async function shareScore() {
+  const secs = Math.round(runFrames / 60), b = $('share');
+  const said = 'I was kept. ANVIL: ' + score + ' points, rank ' + finalRank() + ', ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') + (myPos ? ', #' + myPos + ' on the board' : '') + '.';
+  const url = location.origin + '/', tell = t => { b.textContent = t; setTimeout(() => { b.textContent = 'SHARE'; }, 2000); };
+  if (navigator.share) { try { await navigator.share({ title: 'ANVIL', text: said, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(said + ' ' + url); tell('COPIED'); } catch (e) { tell('NO SHARE'); }
+}
 
 // ---------- touch: the last device used decides which controls are shown ----------
 const $ = id => document.getElementById(id), nameIn = $('namein'), pad = $('pad');
@@ -244,25 +317,35 @@ function holdButton(el, down, up) {
   el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); el.classList.add('on'); down(); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => el.addEventListener(n, () => { el.classList.remove('on'); up(); }));
 }
-holdButton($('tjump'), () => { touch.jump = true; jumpBuf = 8; }, () => { touch.jump = false; });
+holdButton($('tjump'), () => { touch.jump = true; pressJump('tap'); }, () => { touch.jump = false; });
 holdButton($('tdash'), () => { dashBuf = 8; }, () => {});
-function releaseTouch() { padPtrs.clear(); padUpdate(); touch.jump = false; }
+function releaseTouch() { padPtrs.clear(); padUpdate(); touch.jump = false; tapPtrs.clear(); }
 [pad, $('acts')].forEach(el => el.addEventListener('touchstart', e => e.preventDefault(), { passive: false })); // no magnifier or double-tap zoom
 addEventListener('contextmenu', e => { if (touchMode && e.target !== nameIn) e.preventDefault(); });
 $('tfull').addEventListener('click', e => { e.currentTarget.blur(); toggleFull(); });
 if (!canFull && installed()) $('tfull').style.display = 'none';
 $('ttilt').addEventListener('click', e => { e.currentTarget.blur(); toggleTilt(); });
-$('tmute').addEventListener('click', e => { toggleMute(); e.currentTarget.blur(); });
-// restart sits near the thumbs, so it takes two taps
+$('tmute').addEventListener('click', toggleMute);
+$('tpause').addEventListener('click', e => { e.currentTarget.blur(); setPaused(true); });
+$('mresume').addEventListener('click', () => setPaused(false));
+$('tbuzz').addEventListener('click', toggleBuzz); buzzLabel(); if (!canBuzz) $('tbuzz').style.display = 'none';
+$('share').addEventListener('click', e => { e.currentTarget.blur(); shareScore(); });
+// restart throws the run away, so it takes two taps
 function disarm() { clearTimeout(restartArmed); restartArmed = 0; $('trestart').textContent = 'RESTART'; $('trestart').classList.remove('on'); }
 $('trestart').addEventListener('click', e => {
   e.currentTarget.blur();
-  if (restartArmed) { disarm(); reset(true); return; }
+  if (restartArmed) { disarm(); restart(); return; }
   $('trestart').textContent = 'SURE?'; $('trestart').classList.add('on'); restartArmed = setTimeout(disarm, 2000);
 });
 nameIn.addEventListener('input', () => { nameBuf = nameIn.value.toUpperCase().replace(/[^A-Z0-9 _.\-]/g, '').slice(0, 12); if (nameIn.value.toUpperCase() !== nameBuf) nameIn.value = nameBuf; });
 $('nameform').addEventListener('submit', e => { e.preventDefault(); nameIn.blur(); submitScore(); });
 function syncTouchUI() {
+  // held upright, show less of the street but larger (not while the keyboard is up: it can change the window's shape)
+  const w = touchMode && innerHeight > innerWidth ? 250 : 400;
+  if (w !== W && document.activeElement !== nameIn) { cam += (W - w) * 0.3; if (cam < 0) cam = 0; W = w; setScale(S); fx.width = W * 2; document.body.classList.toggle('narrow', w < 400); dirty = true; }
+  const cl = document.body.classList, playing = state === 'play', onBoard = state === 'ending' && endPhase === 'board' && endT > 520;
+  if (cl.contains('playing') !== playing) cl.toggle('playing', playing);
+  if (cl.contains('board') !== onBoard) cl.toggle('board', onBoard);
   const naming = touchMode && state === 'ending' && endT > 520 && endPhase === 'name', b = document.body.classList;
   if (b.contains('ending') !== (state === 'ending')) { b.toggle('ending', state === 'ending'); releaseTouch(); }
   const soft = touchMode && disp.clientWidth * devicePixelRatio < BW; if (b.contains('soft') !== soft) b.toggle('soft', soft);
@@ -270,12 +353,12 @@ function syncTouchUI() {
   if (naming && document.activeElement !== nameIn && nameIn.value !== nameBuf) nameIn.value = nameBuf;
 }
 // phones only allow sound from the END of a tap, and suspend it when the app is switched away
-function resumeAudio() { if (AC && AC.state !== 'running' && !document.hidden) AC.resume().catch(() => {}); }
+function resumeAudio() { if (AC && AC.state !== 'running' && !document.hidden && !paused) AC.resume().catch(() => {}); }
 ['pointerup', 'touchend', 'click', 'keydown'].forEach(n => addEventListener(n, resumeAudio));
 addEventListener('blur', () => { releaseTouch(); for (const k in keys) keys[k] = false; });
 document.addEventListener('visibilitychange', () => {
   releaseTouch(); resetFlick();
-  if (document.hidden) { if (AC) AC.suspend().catch(() => {}); }
+  if (document.hidden) { setPaused(true); if (AC) AC.suspend().catch(() => {}); }
   else { lastBeatTime = performance.now(); resumeAudio(); } // do not replay the beats missed while away
 });
 
@@ -314,7 +397,7 @@ function startAudio() {
     A.windG = AC.createGain(); A.windG.gain.value = 0.03; ns.connect(bp); bp.connect(A.windG); A.windG.connect(master); ns.start();
   } catch (e) { AC = null; }
 }
-function toggleMute() { muted = !muted; $('tmute').textContent = muted ? 'UNMUTE' : 'MUTE'; if (master) master.gain.value = muted ? 0 : 0.5; }
+function toggleMute() { muted = !muted; $('tmute').textContent = 'SOUND: ' + (muted ? 'OFF' : 'ON'); if (master) master.gain.value = muted ? 0 : 0.5; }
 function noiseHit(t, freq, q, gain, dur) {
   const n = AC.createBufferSource(); n.buffer = A.noise; n.loop = true;
   const f = AC.createBiquadFilter(); f.type = freq > 2000 ? 'highpass' : 'bandpass'; f.frequency.value = freq; f.Q.value = q;
@@ -344,6 +427,7 @@ function arp(t, step) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.15);
 }
 function sfx(kind) {
+  buzz(BUZZ[kind]);
   if (!AC) return; const t = AC.currentTime;
   const o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(master);
   if (kind === 'frag')   { o.type = 'square'; o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1320, t + 0.06); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.start(t); o.stop(t + 0.25); }
@@ -477,6 +561,7 @@ function actIndex() { let a = 0; for (let i = 0; i < acts.length; i++) if (P.x >
 let state, P, cam, frames, fragments, drones, integrity, glitch, invuln, actTitle, actT, checkpoint, endT, deadT, collected, lastBeatTime, beatN, shake, notice, noticeT, dashT, dashCd, trail, bursts, stomps, lastStep;
 let score, airChain, fragChain, fragChainT, pops, freeze, slowT, crates, lastSafe, nearMissCd, runFrames, solids;
 let pickups, power, shield, airJumps, setbacks, actHits, glowT;
+let tip = null;
 let endPhase, nameBuf, board, myId, myPos, boardMsg;
 try { nameBuf = localStorage.getItem('anvil.name') || ''; } catch (e) { nameBuf = ''; }
 function finalRank() { return score >= 2600 ? 'S' : score >= 1800 ? 'A' : score >= 1000 ? 'B' : 'C'; }
@@ -494,6 +579,7 @@ async function submitScore() {
   try { window.umami && umami.track('score_saved', { rank: finalRank(), score }); } catch (e) {}
 }
 function reset(full) {
+  setPaused(false); tip = null; lastTap = lastFlick = jumpedAt = -99; boost = 0;
   state = full ? 'title' : 'play';
   P = { x: (full ? 40 : checkpoint), y: GROUND - 26, vx: 0, vy: 0, w: 10, h: 26, ground: false, face: 1, walk: 0, onMover: null };
   if (full) { checkpoint = 40; collected = 0; stomps = 0; score = 0; runFrames = 0; fragments = fragmentsInit.map(f => ({ x: f[0], y: f[1], got: false })); drones = dronesInit.map(d => Object.assign({ dead: false, fall: 0 }, d)); crates = cratesInit.map(c => Object.assign({ alive: true }, c)); pickups = pickupsInit.map(q => Object.assign({ got: false }, q)); shield = false; setbacks = []; }
@@ -534,6 +620,29 @@ function absorb(kind) { // returns true if the hit was taken by a shield
 }
 function geyserActive(g) { return ((frames + g.ph) % GEYSER_PERIOD) < GEYSER_ON; }
 
+// ---------- hints: each appears where it first matters and goes for good once done ----------
+let learned = {}; try { learned = JSON.parse(localStorage.getItem('anvil.learned')) || {}; } catch (e) {}
+const ahead = (x, near, past) => x - P.x < near && x - P.x > -(past || 0);
+const TIPS = [
+  { id: 'walk',   when: () => P.x < 90,  done: () => P.x > 90, say: () => touchMode ? (tilt.on ? 'LEAN TO WALK' : 'HOLD > TO WALK') : 'HOLD D OR RIGHT TO WALK' },
+  { id: 'crate',  when: () => crates.some(c => c.alive && ahead(c.x, 90)), done: () => crates.some(c => !c.alive), say: () => (touchMode ? 'DASH' : 'SHIFT') + ' INTO THE CRATE' },
+  { id: 'jump',   when: () => ahead(500, 70), done: () => P.x > 505, say: () => touchMode ? 'TAP ANYWHERE TO JUMP' : 'SPACE TO JUMP UP' },
+  { id: 'boost',  when: () => tilt.on && learned.jump && ahead(900, 110), done: () => boosted, say: () => 'TAP + FLICK JUMPS HIGHER' },
+  { id: 'geyser', when: () => geysers.some(g => ahead(g.x, 90, 20)), done: () => P.vy < -7, say: () => 'STAND ON THE VENT TO LAUNCH' },
+  { id: 'lights', when: () => drones.some(d => !d.dead && ahead(d.x, 130)), done: () => P.x > dronesInit[0].x + 50, say: () => 'JUMP OR DASH THROUGH LIGHTS' },
+  { id: 'stomp',  when: () => learned.lights && drones.some(d => !d.dead && ahead(d.x, 130)), done: () => stomps > 0, say: () => 'LAND ON A DRONE TO STOMP IT' },
+  { id: 'gap',    when: () => ahead(ground[0][1], 130), done: () => P.x > ground[1][0], say: () => 'RIDE THE FLYING CARS' },
+  { id: 'heal',   when: () => integrity < 3, done: () => false, say: () => '6 FRAGMENTS REPAIR YOU' },
+  { id: 'power',  when: () => pickups.some(q => !q.got && Math.abs(q.x - P.x) < 60 && P.y < 130), done: () => !!power || shield, say: () => 'RINGS ARE RARE POWERS' },
+];
+TIPS.forEach(t => { t.left = 420; }); // about seven seconds each, then stop nagging
+function updateTips() {
+  let dirtyTips = false;
+  for (const t of TIPS) if (!learned[t.id] && (t.done() || t.left <= 0)) { learned[t.id] = 1; dirtyTips = true; }
+  tip = TIPS.find(t => !learned[t.id] && t.when()) || null; if (tip) tip.left--;
+  if (dirtyTips) { try { localStorage.setItem('anvil.learned', JSON.stringify(learned)); } catch (e) {} }
+}
+
 // ---------- update ----------
 function update() {
   frames++;
@@ -573,7 +682,7 @@ function update() {
   if (state === 'title') { if (anyKey) { state = 'play'; anyKey = false; actTitle = acts[0][1]; actT = 150; } return; }
   if (state === 'dead') { deadT++; if (deadT > 80) reset(false); return; }
   if (state === 'ending') { endT++; if (endT === 1) { try { window.umami && umami.track('upload_complete', { rank: finalRank(), score, secs: Math.round(runFrames / 60) }); } catch (e) {} endPhase = 'name'; board = undefined; myId = null; myPos = null; boardMsg = null; loadBoard(); } return; }
-  runFrames++;
+  runFrames++; updateTips();
 
   // ----- play -----
   const acc = 0.3, maxV = 2.3;
@@ -592,8 +701,13 @@ function update() {
     P.vx = Math.max(-lim, Math.min(lim, P.vx));
     if (P.ground) coyote = 6; else if (coyote > 0) coyote--;
     if (jumpBuf > 0) jumpBuf--;
-    if (jumpBuf > 0 && coyote > 0) { P.vy = -5.6; P.ground = false; P.onMover = null; coyote = 0; jumpBuf = 0; sfx('jump'); }
+    if (jumpBuf > 0 && coyote > 0) { P.vy = -5.6; P.ground = false; P.onMover = null; coyote = 0; jumpBuf = 0; jumpedAt = frames; jumpY = P.y; sfx('jump'); }
     else if (jumpBuf > 0 && airJumps > 0 && hasPower('over')) { P.vy = -5.2; airJumps--; jumpBuf = 0; sfx('dash'); burst(P.x + 5, P.y + 26, 6, 255); }
+    if (boost > 0) {
+      boost--;
+      if (!P.ground && frames - jumpedAt < COMBO + 10) { P.vy = Math.min(P.vy, -Math.sqrt(0.48 * Math.max(0, BOOST_RISE - (jumpY - P.y)))); boost = 0; // whatever is left of the climb (gravity 0.24)
+        boosted = true; sfx('dash'); burst(P.x + 5, P.y + 26, 8, 255); }
+    }
     if (!jumpK() && P.vy < -2) P.vy = -2;
     P.vy += 0.24; if (P.vy > 6.5) P.vy = 6.5;
   }
@@ -634,7 +748,7 @@ function update() {
   }
 
   // camera
-  const tx = P.x - W * 0.35;
+  const tx = P.x - W * (W < 400 ? 0.28 : 0.35); // the narrow view looks further ahead
   cam += (tx - cam) * 0.08; if (cam < 0) cam = 0;
 
   // acts / checkpoints
@@ -926,7 +1040,7 @@ function drawScene() {
     const iv = Math.max(0, integrity);
     for (let i = 0; i < 3; i++) { ctx.strokeStyle = G(255); ctx.lineWidth = 0.6; ctx.strokeRect(6 + i * 11, 3, 8, 7); if (i < iv) { ctx.fillStyle = G(255); ctx.fillRect(6 + i * 11, 3, 8, 7); } }
     text('DASH', 44, 1, 10, 255); ctx.strokeRect(74, 3, 8, 7); if (dashCd === 0) { ctx.fillStyle = G(255); ctx.fillRect(74, 3, 8, 7); }
-    text('SCORE ' + String(score).padStart(6, '0') + (airChain > 1 ? '  x' + airChain : fragChain > 1 ? '  x' + fragChain : ''), W / 2, 1, 10, 255, 'center');
+    text((W < 400 ? '' : 'SCORE ') + String(score).padStart(6, '0') + (airChain > 1 ? '  x' + airChain : fragChain > 1 ? '  x' + fragChain : ''), W / 2, 1, 10, 255, 'center');
     if (power || shield) { ctx.fillStyle = G(0); ctx.fillRect(W / 2 - 60, 18, 120, 12); ctx.strokeStyle = G(255); ctx.lineWidth = 0.5; ctx.strokeRect(W / 2 - 60, 18, 120, 12);
       const label = (power ? POWERS[power.type].name : '') + (shield ? (power ? ' + SHIELD' : 'SHIELD') : ''); text(label, W / 2, 19, 9, 255, 'center');
       if (power) { ctx.fillStyle = G(255); ctx.fillRect(W / 2 - 58, 28, 116 * power.t / POWERS[power.type].dur, 1); } }
@@ -935,7 +1049,11 @@ function drawScene() {
     ctx.fillStyle = G(0); ctx.fillRect(0, 13, W, 3); ctx.fillStyle = G(255); ctx.fillRect(0, 14, W * Math.min(1, P.x / DOOR_X), 1);
     acts.forEach(a => ctx.fillRect(W * a[0] / DOOR_X, 13, 1, 3)); ctx.fillRect(W * Math.min(1, P.x / DOOR_X) - 1, 12.5, 2, 4);
     if (actT > 0 && actTitle) { ctx.fillStyle = G(0); ctx.fillRect(0, 96, W, 28); ctx.fillStyle = G(255); ctx.fillRect(0, 96, W, 0.5); ctx.fillRect(0, 123.5, W, 0.5); text(actTitle, W / 2, 102, 14, 255, 'center'); }
-    if (noticeT > 0) { ctx.fillStyle = G(0); ctx.fillRect(W / 2 - 70, 20, 140, 14); text(notice, W / 2, 22, 9, 255, 'center'); }
+    if (noticeT > 0) { ctx.fillStyle = G(0); ctx.font = 'bold 9px "Courier New",monospace'; const nw = Math.max(140, ctx.measureText(notice).width + 12); ctx.fillRect((W - nw) / 2, 20, nw, 14); text(notice, W / 2, 22, 9, 255, 'center'); }
+  }
+  if (state === 'play' && tip) { // over the dark road, between the thumbs
+    const s = tip.say(); ctx.font = 'bold 10px "Courier New",monospace'; const w = ctx.measureText(s).width + 14;
+    ctx.fillStyle = G(0); ctx.fillRect((W - w) / 2, 205, w, 15); ctx.strokeStyle = G(255); ctx.lineWidth = 0.6; ctx.strokeRect((W - w) / 2, 205, w, 15); text(s, W / 2, 207.5, 10, 255, 'center');
   }
   if (state === 'dead') {
     ctx.fillStyle = G(0); ctx.globalAlpha = Math.min(1, deadT / 40); ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
@@ -944,21 +1062,10 @@ function drawScene() {
 
   if (state === 'title') {
     ctx.fillStyle = G(0); ctx.globalAlpha = 0.82; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
-    text('A N V I L', W / 2, 52, 44, 255, 'center');
+    text('A N V I L', W / 2, 52, W < 400 ? 40 : 44, 255, 'center');
     ctx.fillStyle = G(255); ctx.fillRect(W / 2 - 90, 104, 180, 1);
     text('a walk toward the upload', W / 2, 111, 10, 255, 'center', false);
     if ((frames >> 5) & 1) text(touchMode ? 'TAP TO START' : 'PRESS ANY KEY', W / 2, 152, 10, 255, 'center');
-    if (touchMode) { // fewer, larger lines: the picture is small on a phone
-      const tip = innerWidth > innerHeight ? 10 : 12; // landscape: fit between the controls
-      text('jump or dash through the lights', W / 2, 172, tip, 255, 'center');
-      text('stomp drones - dash into crates', W / 2, 188, tip, 255, 'center');
-      text('ride geysers - rings are powers', W / 2, 204, tip, 255, 'center');
-    } else {
-      text('lights only see you on the ground - jump or dash through them', W / 2, 172, 9, 255, 'center', false);
-      text('stomp drones in the air to chain  -  dash into crates for loot', W / 2, 185, 9, 255, 'center', false);
-      text('ride the geysers  -  outlined boxes are solid  -  6 fragments heal', W / 2, 198, 9, 255, 'center', false);
-      text('glowing rings are rare powers', W / 2, 211, 9, 255, 'center', false);
-    }
     drawPlayer(W / 2, 122, 1, 0, frames * 0.15, 1, false);
   }
 }
@@ -994,7 +1101,7 @@ function drawEnding() {
     ctx.fillStyle = G(250); ctx.fillRect(0, 82, W, 140);
     const secs = Math.round(runFrames / 60);
     text('SCORE ' + score + '     RANK ' + finalRank(), W / 2, 84, 14, 0, 'center');
-    text('fragments ' + collected + '/' + fragmentsInit.length + '   lights silenced ' + stomps + '/' + drones.length + '   ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), W / 2, 104, 9, 0, 'center', false);
+    text((W < 400 ? 'found ' : 'fragments ') + collected + '/' + fragmentsInit.length + (W < 400 ? '  lights ' : '   lights silenced ') + stomps + '/' + drones.length + '   ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), W / 2, 104, 9, 0, 'center', false);
     if (form) {
       if (endPhase === 'sending') text('SENDING...', W / 2, 148, 12, 0, 'center');
       else if (board && board.length) text('top: ' + board[0].name + ' ' + board[0].score, W / 2, 148, 12, 0, 'center', false);
@@ -1054,7 +1161,7 @@ function radial(x, y, r, col, a) {
   fxc.fillStyle = g; fxc.fillRect(x - r, y - r, r * 2, r * 2);
 }
 function glow() {
-  fxc.clearRect(0, 0, 800, 450);
+  fxc.clearRect(0, 0, fx.width, fx.height);
   if (state === 'title' || state === 'ending') return;
   const k = 2; // overlay px per world unit
   pickups.forEach(q => { if (q.got) return; const sx = q.x - cam; if (sx < -30 || sx > W + 30) return; radial(sx * k, (q.y + Math.sin(frames * 0.06 + q.x) * 2.5) * k, 34 + Math.sin(frames * 0.1) * 4, POWERS[q.type].col, 0.5); });
@@ -1067,12 +1174,15 @@ function glow() {
 // ---------- loop (fixed 60Hz) ----------
 let last = performance.now(), acc = 0, slow = 0, checked = 0;
 function loop(now) {
+  syncTouchUI();
+  if (paused) { last = now; acc = 0; if (!dirty) { requestAnimationFrame(loop); return; } }
+  dirty = false;
   acc += Math.min(100, now - last) * (slowT > 0 ? 0.4 : 1); last = now;
   while (acc >= 16.667) { if (freeze > 0) freeze--; else update(); acc -= 16.667; }
   const t0 = performance.now();
   ctx.setTransform(S, 0, 0, S, 0, 0);
   if (state === 'ending') drawEnding(); else drawScene();
-  post(); glow(); syncTouchUI();
+  post(); glow();
   // if 3x can't hold 60 fps on this machine, settle at 2x
   if (S === 3 && checked < 180) { checked++; if (performance.now() - t0 > 14) slow++; if (checked === 180 && slow > 60) { setScale(2); rowOff = new Int16Array(BH); } }
   requestAnimationFrame(loop);

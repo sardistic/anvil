@@ -14,11 +14,14 @@ After the upload completes you type a name (12 chars, remembered locally) and pr
 - Move: `←` `→` or `A` `D`
 - Jump: `Space` / `↑` / `W`
 - Dash: `Shift` / `X` / `K` (invisible to the lights while dashing; 0.75 s cooldown)
-- Mute: `M` · Full screen: `F` · Restart: `R`
-- Touch: a left/right pad (slide between the two), JUMP and DASH buttons, MUTE and RESTART (two taps). In portrait the controls sit below the picture; landscape is larger, with controls over the corners. They appear on phones and tablets, or on the first touch, and hide again when a key is pressed.
-- Tilt: tap TILT, then lean the phone left or right to walk; a steeper lean walks faster. Snap the top edge quickly, back or up, to jump. The pad and JUMP still work, and the pad overrides the lean. Needs HTTPS; iOS asks for motion permission each visit.
+- Pause: `P` / `Esc` · Mute: `M` · Full screen: `F` · Restart: `R`
+- Touch: a left/right pad (slide between the two), JUMP and DASH buttons (tapping anywhere else on the screen also jumps), and PAUSE, which holds sound, vibration and RESTART (two taps). The game pauses itself when you switch away. In portrait the view is a closer, narrower slice of the street with the controls below it; landscape shows the full width with controls over the corners. They appear on phones and tablets, or on the first touch, and hide again when a key is pressed.
+- Tilt: tap TILT, then lean the phone left or right to walk; a steeper lean walks faster. Snap the top edge firmly, back or up, to jump; a tap and a flick together jump about a third higher. The pad and JUMP still work, and the pad overrides the lean. Needs HTTPS; iOS asks for motion permission each visit.
 - Leaning the phone also bends the rain and smoke and shifts the skyline's depth (off with "reduce motion").
 - Full screen: the first tap opens full screen in landscape on Android; FULL / EXIT toggles it. iPhones do not allow it for a web page: use Share, then Add to Home Screen.
+
+## Hints and sharing
+Short hints appear where a move first matters (crate, box, lights, vent, gap) and disappear for good once done; progress is kept in `localStorage`. After saving a score, SHARE sends the score, rank and link through the phone's share sheet, or copies them. On Android, dashes, stomps and hits vibrate.
 
 ## How the look is made
 - The world is drawn in grayscale at 3× (1200×675; drops to 2× automatically if the machine cannot hold 60 fps) with ink outlines on every near shape. Detail layers: fire escapes, neon signs, wires, rooftop vents and tanks, street lamps with light cones, steam grates, rain, a moon, a cross-hatched hologram, a fast foreground railing.
