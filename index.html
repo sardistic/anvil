@@ -39,6 +39,8 @@
   body.naming #nameform{display:flex;position:absolute;z-index:2;left:50%;top:16%;height:17.5%;max-height:52px;width:min(300px,80%);transform:translateX(-50%)}
   #nameform input{flex:1;min-width:0;box-sizing:border-box;font:bold 16px "Courier New",monospace;letter-spacing:.1em;text-align:center;text-transform:uppercase;color:#fff;background:#000;border:0;border-radius:0;padding:0 8px;margin:0;outline:0;user-select:text;-webkit-user-select:text}
   #nameform button{width:72px;color:#000;background:#fff;border:2px solid #000}
+  /* the sardistic.com badge defaults to bottom left, under the thumb: a link there would end the run */
+  body.touch [data-sgs-badge]{bottom:auto!important;left:max(10px,env(safe-area-inset-left))!important;top:max(9vh,env(safe-area-inset-top))!important}
   body.soft #c{image-rendering:auto} /* shrunk below 1:1, hard pixels turn the dither into a checkerboard */
   @media (max-width:374px){#pad i{width:58px} #acts{gap:8px} #acts button{width:66px;height:66px}}
   @media (orientation:portrait){
@@ -46,6 +48,7 @@
     #pad{bottom:calc(32px + env(safe-area-inset-bottom))}
     #acts{bottom:calc(24px + env(safe-area-inset-bottom))}
     #util{top:calc(10px + env(safe-area-inset-top))}
+    body.touch [data-sgs-badge]{top:calc(60px + env(safe-area-inset-top))!important}
   }
 </style>
 </head>
