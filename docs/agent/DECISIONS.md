@@ -15,3 +15,8 @@
 - First-party analytics via the house Umami instance (website `anvil.sardistic.com`, id 19f258b6-2f38-473f-8edc-cbdb82181854), tracker limited to that domain so local/artifact copies never report. Two custom events: `upload_complete` (run finished; rank, score, secs) and `score_saved`.
 - CSP extended to allow the analytics script and its beacon; the game still loads nothing else off-origin.
 - The site is registered on status.sardistic.com as a "Public apps" card bound to compose project `anvil`, checkout `/srv/anvil/repo`, and this repo; page views come from the domain-keyed Umami aggregation there.
+
+## 2026-12-28 — Touch and tilt input
+- Phones are supported inside the same single file: HTML buttons over (landscape) or below (portrait) the canvas. The last input device used decides whether they show; desktop is unchanged.
+- Tilt is opt-in and steers only; jump and dash stay on buttons because motion gestures misfire. It uses gravity projected on the screen's horizontal axis rather than raw beta/gamma, so it is independent of screen rotation. The pad overrides it.
+- Name entry on touch uses a real input field, since a canvas cannot open the on-screen keyboard.

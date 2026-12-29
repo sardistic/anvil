@@ -15,6 +15,8 @@ After the upload completes you type a name (12 chars, remembered locally) and pr
 - Jump: `Space` / `↑` / `W`
 - Dash: `Shift` / `X` / `K` (invisible to the lights while dashing; 0.75 s cooldown)
 - Mute: `M` · Restart: `R`
+- Touch: a left/right pad (slide between the two), JUMP and DASH buttons, MUTE and RESTART (two taps). In portrait the controls sit below the picture; landscape is larger, with controls over the corners. They appear on phones and tablets, or on the first touch, and hide again when a key is pressed.
+- Tilt: tap TILT, then lean the phone left or right to walk; a steeper lean walks faster. Works in portrait and both landscape directions. The pad still works and overrides it. Needs HTTPS; iOS asks for motion permission each visit.
 
 ## How the look is made
 - The world is drawn in grayscale at 3× (1200×675; drops to 2× automatically if the machine cannot hold 60 fps) with ink outlines on every near shape. Detail layers: fire escapes, neon signs, wires, rooftop vents and tanks, street lamps with light cones, steam grates, rain, a moon, a cross-hatched hologram, a fast foreground railing.

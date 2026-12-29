@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="https://sardistic.com/wp-content/sardize/transit.js?v=2"></script>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>ANVIL</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script defer data-cfasync="false" src="https://analytics.sardistic.com/script.js" data-website-id="19f258b6-2f38-473f-8edc-cbdb82181854" data-domains="anvil.sardistic.com"></script>
@@ -11,16 +12,52 @@
   html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Courier New",monospace;color:#fff}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
   #screen{width:min(100vw,177.78vh);height:min(56.25vw,100vh);position:relative;background:#000}
+  @supports (height:100dvh){#screen{width:min(100vw,177.78dvh);height:min(56.25vw,100dvh)}} /* mobile browser bars */
   canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
   #fx{image-rendering:auto;pointer-events:none}
   #crt{position:absolute;inset:0;pointer-events:none;
     background:repeating-linear-gradient(0deg,rgba(0,0,0,.10) 0px,rgba(0,0,0,.10) 1px,transparent 1px,transparent 4px);
     box-shadow:inset 0 0 60px rgba(0,0,0,.6)}
   #help{position:fixed;left:10px;bottom:8px;font-size:11px;letter-spacing:.15em;opacity:.45;user-select:none}
+  /* touch: controls overlay the corners in landscape, sit below the picture in portrait */
+  #touch,#nameform{display:none}
+  body.touch{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  body.touch #help{display:none}
+  body.touch:not(.ending) #touch{display:block}
+  #touch button,#nameform button{font:bold 12px "Courier New",monospace;letter-spacing:.1em;color:#fff;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.75);border-radius:0;padding:0;margin:0;touch-action:none}
+  #pad,#acts,#util{position:fixed;display:flex;opacity:.75}
+  #pad{left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));touch-action:none}
+  #pad::before{content:"";position:absolute;inset:-24px -14px -14px} /* thumb slop */
+  #pad i{position:relative;box-sizing:border-box;width:70px;height:72px;display:flex;align-items:center;justify-content:center;font:normal 24px "Courier New",monospace;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.75)}
+  #pad i+i{border-left:0}
+  #acts{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));gap:12px;align-items:flex-end}
+  #acts button{width:76px;height:76px;border-radius:50%}
+  #acts #tjump{margin-bottom:22px}
+  #util{right:max(10px,env(safe-area-inset-right));top:max(9vh,env(safe-area-inset-top));gap:8px}
+  #util button{height:40px;min-width:64px;padding:0 8px;font-size:11px}
+  #touch .on{background:#fff!important;color:#000!important}
+  body.naming #nameform{display:flex;position:absolute;z-index:2;left:50%;top:16%;height:17.5%;max-height:52px;width:min(300px,80%);transform:translateX(-50%)}
+  #nameform input{flex:1;min-width:0;box-sizing:border-box;font:bold 16px "Courier New",monospace;letter-spacing:.1em;text-align:center;text-transform:uppercase;color:#fff;background:#000;border:0;border-radius:0;padding:0 8px;margin:0;outline:0;user-select:text;-webkit-user-select:text}
+  #nameform button{width:72px;color:#000;background:#fff;border:2px solid #000}
+  body.soft #c{image-rendering:auto} /* shrunk below 1:1, hard pixels turn the dither into a checkerboard */
+  @media (max-width:374px){#pad i{width:58px} #acts{gap:8px} #acts button{width:66px;height:66px}}
+  @media (orientation:portrait){
+    body.touch #wrap{top:calc(56px + env(safe-area-inset-top));bottom:calc(150px + env(safe-area-inset-bottom))}
+    #pad{bottom:calc(32px + env(safe-area-inset-bottom))}
+    #acts{bottom:calc(24px + env(safe-area-inset-bottom))}
+    #util{top:calc(10px + env(safe-area-inset-top))}
+  }
 </style>
 </head>
 <body>
-<div id="wrap"><div id="screen"><canvas id="c"></canvas><canvas id="fx"></canvas><div id="crt"></div></div></div>
+<div id="wrap"><div id="screen"><canvas id="c"></canvas><canvas id="fx"></canvas><div id="crt"></div>
+<form id="nameform"><input id="namein" maxlength="12" placeholder="YOUR NAME" aria-label="Your name" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="submit">SAVE</button></form>
+</div></div>
+<div id="touch">
+  <div id="util"><button id="ttilt" type="button" tabindex="-1" aria-pressed="false">TILT</button><button id="tmute" type="button" tabindex="-1">MUTE</button><button id="trestart" type="button" tabindex="-1">RESTART</button></div>
+  <div id="pad" aria-label="Move left or right"><i>&lt;</i><i>&gt;</i></div>
+  <div id="acts"><button id="tdash" type="button" tabindex="-1">DASH</button><button id="tjump" type="button" tabindex="-1">JUMP</button></div>
+</div>
 <div id="help">&larr;&rarr; / A D MOVE &nbsp; SPACE JUMP &nbsp; SHIFT / X DASH &nbsp; M MUTE &nbsp; R RESTART</div>
 <script data-cfasync="false">
 // ================================================================
@@ -52,6 +89,8 @@ const R = (a, b) => a + rnd() * (b - a);
 const keys = {};
 let anyKey = false, jumpBuf = 0, coyote = 0, dashBuf = 0;
 addEventListener('keydown', e => {
+  if (e.target === nameIn) return; // the on-screen keyboard types into the field itself
+  setTouch(false);
   if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key)) e.preventDefault();
   const k = e.key.toLowerCase(); keys[k] = true; anyKey = true;
   if ([' ','arrowup','w'].includes(k) && !e.repeat) jumpBuf = 8;
@@ -67,10 +106,95 @@ addEventListener('keydown', e => {
   startAudio();
 });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
-addEventListener('pointerdown', () => { anyKey = true; startAudio(); });
-const left  = () => keys['arrowleft'] || keys['a'];
-const right = () => keys['arrowright'] || keys['d'];
-const jumpK = () => keys[' '] || keys['arrowup'] || keys['w'];
+addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') setTouch(true);
+  if (e.target.closest && e.target.closest('#util,#nameform')) return;
+  if (touchMode && state === 'ending' && endPhase === 'board' && performance.now() - boardAt > 700) reset(true);
+  anyKey = true; startAudio();
+});
+const left  = () => keys['arrowleft'] || keys['a'] || touch.left || (tilt.dir < 0 && !touch.right);
+const right = () => keys['arrowright'] || keys['d'] || touch.right || (tilt.dir > 0 && !touch.left);
+const jumpK = () => keys[' '] || keys['arrowup'] || keys['w'] || touch.jump;
+
+// ---------- tilt: lean the phone to walk, lean further to walk faster ----------
+// Uses gravity along the screen's horizontal axis, so it reads the same in portrait and either landscape.
+const tilt = { on: false, dir: 0, amt: 0, seen: false };
+const TILT_START = 7, TILT_STOP = 4, TILT_FULL = 20; // degrees; start > stop so it does not flutter
+function screenAngle() { const o = screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
+function onTilt(e) {
+  if (e.beta === null || e.gamma === null) return;
+  tilt.seen = true;
+  const k = Math.PI / 180, b = e.beta * k, g = e.gamma * k, a = screenAngle() * k;
+  const x = Math.cos(b) * Math.sin(g) * Math.cos(a) + Math.sin(b) * Math.sin(a); // "down" projected on screen-right
+  const lean = Math.asin(Math.max(-1, Math.min(1, x))) / k, m = Math.abs(lean), s = Math.sign(lean);
+  tilt.dir = m > TILT_START || (m > TILT_STOP && s === tilt.dir) ? s : 0;
+  tilt.amt = Math.min(1, m / TILT_FULL);
+}
+function tiltLabel(t) { const b = $('ttilt'); b.textContent = t || 'TILT'; b.classList.toggle('on', tilt.on); b.setAttribute('aria-pressed', tilt.on); }
+function tiltOff(msg) { tilt.on = false; tilt.dir = 0; removeEventListener('deviceorientation', onTilt); tiltLabel(msg); if (msg) setTimeout(tiltLabel, 2000); }
+async function toggleTilt() {
+  if (tilt.on) return tiltOff();
+  const D = window.DeviceOrientationEvent;
+  if (!D) return tiltOff('NO SENSOR');
+  // iOS asks the player, and only allows asking from inside a tap
+  if (D.requestPermission) { try { if (await D.requestPermission() !== 'granted') return tiltOff('DENIED'); } catch (e) { return tiltOff('DENIED'); } }
+  if (tilt.on) return;
+  tilt.on = true; tilt.seen = false; tiltLabel(); addEventListener('deviceorientation', onTilt);
+  setTimeout(() => { if (tilt.on && !tilt.seen) tiltOff('NO SENSOR'); }, 1500);
+}
+
+// ---------- touch: the last device used decides which controls are shown ----------
+const $ = id => document.getElementById(id), nameIn = $('namein'), pad = $('pad');
+const touch = { left: false, right: false, jump: false };
+let touchMode = false, boardAt = 0, restartArmed = 0;
+function setTouch(on) { if (on === touchMode) return; touchMode = on; document.body.classList.toggle('touch', on); if (!on) { releaseTouch(); if (tilt.on) tiltOff(); } }
+// one pad, split down the middle: a thumb can slide between left and right without lifting
+const padPtrs = new Map();
+function padUpdate() {
+  const v = [...padPtrs.values()]; touch.left = v.includes(-1); touch.right = v.includes(1);
+  pad.children[0].classList.toggle('on', touch.left); pad.children[1].classList.toggle('on', touch.right);
+}
+function padAt(e) { const b = pad.getBoundingClientRect(); padPtrs.set(e.pointerId, e.clientX < b.left + b.width / 2 ? -1 : 1); padUpdate(); }
+function padEnd(e) { padPtrs.delete(e.pointerId); padUpdate(); }
+pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); padAt(e); });
+pad.addEventListener('pointermove', e => { if (padPtrs.has(e.pointerId)) padAt(e); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => pad.addEventListener(n, padEnd));
+function holdButton(el, down, up) {
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); el.classList.add('on'); down(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => el.addEventListener(n, () => { el.classList.remove('on'); up(); }));
+}
+holdButton($('tjump'), () => { touch.jump = true; jumpBuf = 8; }, () => { touch.jump = false; });
+holdButton($('tdash'), () => { dashBuf = 8; }, () => {});
+function releaseTouch() { padPtrs.clear(); padUpdate(); touch.jump = false; }
+[pad, $('acts')].forEach(el => el.addEventListener('touchstart', e => e.preventDefault(), { passive: false })); // no magnifier or double-tap zoom
+addEventListener('contextmenu', e => { if (touchMode && e.target !== nameIn) e.preventDefault(); });
+$('ttilt').addEventListener('click', e => { e.currentTarget.blur(); toggleTilt(); });
+$('tmute').addEventListener('click', e => { toggleMute(); e.currentTarget.blur(); });
+// restart sits near the thumbs, so it takes two taps
+function disarm() { clearTimeout(restartArmed); restartArmed = 0; $('trestart').textContent = 'RESTART'; $('trestart').classList.remove('on'); }
+$('trestart').addEventListener('click', e => {
+  e.currentTarget.blur();
+  if (restartArmed) { disarm(); reset(true); return; }
+  $('trestart').textContent = 'SURE?'; $('trestart').classList.add('on'); restartArmed = setTimeout(disarm, 2000);
+});
+nameIn.addEventListener('input', () => { nameBuf = nameIn.value.toUpperCase().replace(/[^A-Z0-9 _.\-]/g, '').slice(0, 12); if (nameIn.value.toUpperCase() !== nameBuf) nameIn.value = nameBuf; });
+$('nameform').addEventListener('submit', e => { e.preventDefault(); nameIn.blur(); submitScore(); });
+function syncTouchUI() {
+  const naming = touchMode && state === 'ending' && endT > 520 && endPhase === 'name', b = document.body.classList;
+  if (b.contains('ending') !== (state === 'ending')) { b.toggle('ending', state === 'ending'); releaseTouch(); }
+  const soft = touchMode && disp.clientWidth * devicePixelRatio < BW; if (b.contains('soft') !== soft) b.toggle('soft', soft);
+  if (b.contains('naming') !== naming) b.toggle('naming', naming);
+  if (naming && document.activeElement !== nameIn && nameIn.value !== nameBuf) nameIn.value = nameBuf;
+}
+// phones only allow sound from the END of a tap, and suspend it when the app is switched away
+function resumeAudio() { if (AC && AC.state !== 'running' && !document.hidden) AC.resume().catch(() => {}); }
+['pointerup', 'touchend', 'click', 'keydown'].forEach(n => addEventListener(n, resumeAudio));
+addEventListener('blur', () => { releaseTouch(); for (const k in keys) keys[k] = false; });
+document.addEventListener('visibilitychange', () => {
+  releaseTouch();
+  if (document.hidden) { if (AC) AC.suspend().catch(() => {}); }
+  else { lastBeatTime = performance.now(); resumeAudio(); } // do not replay the beats missed while away
+});
 
 // ================================================================
 //  AUDIO - a synthesized score that follows the acts and the body.
@@ -107,7 +231,7 @@ function startAudio() {
     A.windG = AC.createGain(); A.windG.gain.value = 0.03; ns.connect(bp); bp.connect(A.windG); A.windG.connect(master); ns.start();
   } catch (e) { AC = null; }
 }
-function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.5; }
+function toggleMute() { muted = !muted; $('tmute').textContent = muted ? 'UNMUTE' : 'MUTE'; if (master) master.gain.value = muted ? 0 : 0.5; }
 function noiseHit(t, freq, q, gain, dur) {
   const n = AC.createBufferSource(); n.buffer = A.noise; n.loop = true;
   const f = AC.createBiquadFilter(); f.type = freq > 2000 ? 'highpass' : 'bandpass'; f.frequency.value = freq; f.Q.value = q;
@@ -283,7 +407,7 @@ async function submitScore() {
     if (!r.ok) throw new Error(r.status);
     const d = await r.json(); board = d.scores; myId = d.id; myPos = d.position; boardMsg = null;
   } catch (e) { boardMsg = 'OFFLINE - SCORE NOT SAVED'; }
-  endPhase = 'board';
+  endPhase = 'board'; boardAt = performance.now();
   try { window.umami && umami.track('score_saved', { rank: finalRank(), score }); } catch (e) {}
 }
 function reset(full) {
@@ -300,6 +424,7 @@ function reset(full) {
   if (full) actTitle = null;
 }
 reset(true);
+if (matchMedia('(pointer: coarse)').matches) setTouch(true);
 // dev: #play=<x> drops you in at world x, walking right; &end=<frame> jumps into the ending
 if (location.hash.startsWith('#play')) { state = 'play'; const px = parseInt(location.hash.slice(6)) || 40; P.x = px; checkpoint = px; cam = px - 120; keys['d'] = true; if (location.hash.includes('power=')) { const t = location.hash.split('power=')[1].split('&')[0]; if (POWERS[t]) { if (t === 'shield') shield = true; else power = { type: t, t: POWERS[t].dur }; } } if (location.hash.includes('end')) { state = 'ending'; endT = parseInt(location.hash.split('end=')[1]) || 0; } }
 
@@ -379,7 +504,9 @@ function update() {
     if (left())  { P.vx -= acc; P.face = -1; }
     if (right()) { P.vx += acc; P.face = 1; }
     if (!left() && !right()) P.vx *= 0.75;
-    P.vx = Math.max(-maxV, Math.min(maxV, P.vx));
+    const byTilt = tilt.dir && !touch.left && !touch.right;
+    const lim = byTilt ? maxV * Math.max(0.45, tilt.amt) : maxV;
+    P.vx = Math.max(-lim, Math.min(lim, P.vx));
     if (P.ground) coyote = 6; else if (coyote > 0) coyote--;
     if (jumpBuf > 0) jumpBuf--;
     if (jumpBuf > 0 && coyote > 0) { P.vy = -5.6; P.ground = false; P.onMover = null; coyote = 0; jumpBuf = 0; sfx('jump'); }
@@ -737,11 +864,18 @@ function drawScene() {
     text('A N V I L', W / 2, 52, 44, 255, 'center');
     ctx.fillStyle = G(255); ctx.fillRect(W / 2 - 90, 104, 180, 1);
     text('a walk toward the upload', W / 2, 111, 10, 255, 'center', false);
-    if ((frames >> 5) & 1) text('PRESS ANY KEY', W / 2, 152, 10, 255, 'center');
-    text('lights only see you on the ground - jump or dash through them', W / 2, 172, 9, 255, 'center', false);
-    text('stomp drones in the air to chain  -  dash into crates for loot', W / 2, 185, 9, 255, 'center', false);
-    text('ride the geysers  -  outlined boxes are solid  -  6 fragments heal', W / 2, 198, 9, 255, 'center', false);
-    text('glowing rings are rare powers', W / 2, 211, 9, 255, 'center', false);
+    if ((frames >> 5) & 1) text(touchMode ? 'TAP TO START' : 'PRESS ANY KEY', W / 2, 152, 10, 255, 'center');
+    if (touchMode) { // fewer, larger lines: the picture is small on a phone
+      const tip = innerWidth > innerHeight ? 10 : 12; // landscape: fit between the controls
+      text('jump or dash through the lights', W / 2, 172, tip, 255, 'center');
+      text('stomp drones - dash into crates', W / 2, 188, tip, 255, 'center');
+      text('ride geysers - rings are powers', W / 2, 204, tip, 255, 'center');
+    } else {
+      text('lights only see you on the ground - jump or dash through them', W / 2, 172, 9, 255, 'center', false);
+      text('stomp drones in the air to chain  -  dash into crates for loot', W / 2, 185, 9, 255, 'center', false);
+      text('ride the geysers  -  outlined boxes are solid  -  6 fragments heal', W / 2, 198, 9, 255, 'center', false);
+      text('glowing rings are rare powers', W / 2, 211, 9, 255, 'center', false);
+    }
     drawPlayer(W / 2, 122, 1, 0, frames * 0.15, 1, false);
   }
 }
@@ -772,12 +906,17 @@ function drawEnding() {
   if (t > 200) text('UPLOAD ' + String(Math.min(100, ((t - 200) * 0.6) | 0)).padStart(3, '0') + '%', W / 2, 160, 10, 0, 'center');
   if (t > 380) text('she is not gone. she is kept.', W / 2, 178, 10, Math.max(0, 200 - (t - 380) * 2), 'center', false);
   if (t > 520) {
-    text('A N V I L', W / 2, 36, 40, 0, 'center');
+    const form = touchMode && (endPhase === 'name' || endPhase === 'sending'); // the HTML name field takes the title's place, clear of the keyboard
+    if (form) text('WHO WAS KEPT?', W / 2, 18, 13, 0, 'center'); else text('A N V I L', W / 2, 36, 40, 0, 'center');
     ctx.fillStyle = G(250); ctx.fillRect(0, 82, W, 140);
     const secs = Math.round(runFrames / 60);
     text('SCORE ' + score + '     RANK ' + finalRank(), W / 2, 84, 14, 0, 'center');
     text('fragments ' + collected + '/' + fragmentsInit.length + '   lights silenced ' + stomps + '/' + drones.length + '   ' + Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'), W / 2, 104, 9, 0, 'center', false);
-    if (endPhase === 'name' || endPhase === 'sending') {
+    if (form) {
+      if (endPhase === 'sending') text('SENDING...', W / 2, 148, 12, 0, 'center');
+      else if (board && board.length) text('top: ' + board[0].name + ' ' + board[0].score, W / 2, 148, 12, 0, 'center', false);
+      else if (board === null) text('leaderboard offline', W / 2, 148, 12, 0, 'center', false);
+    } else if (endPhase === 'name' || endPhase === 'sending') {
       text('WHO WAS KEPT?', W / 2, 128, 11, 0, 'center');
       ctx.fillStyle = G(0); ctx.fillRect(W / 2 - 62, 144, 124, 18);
       const shown = nameBuf + ((endPhase === 'name' && (frames >> 4) & 1) ? '_' : ' ');
@@ -794,7 +933,7 @@ function drawEnding() {
           const sh = mine ? 255 : 0; text(String(i + 1).padStart(2, '0'), W / 2 - 96, y, 8, sh, 'left'); text(b.name, W / 2 - 78, y, 8, sh, 'left'); text(String(b.score), W / 2 + 96, y, 8, sh, 'right'); text(b.rank || '', W / 2 + 60, y, 8, sh, 'right'); });
         if (!mineShown && myPos) text('you: #' + myPos + '  ' + (nameBuf.trim() || 'ANON') + '  ' + score, W / 2, 132 + rows.length * 8.5 + 2, 8, 0, 'center');
       }
-      text('R  TO RETURN', W / 2, 210, 10, 0, 'center');
+      text(touchMode ? 'TAP TO RETURN' : 'R  TO RETURN', W / 2, 210, 10, 0, 'center');
     }
   }
 }
@@ -850,7 +989,7 @@ function loop(now) {
   const t0 = performance.now();
   ctx.setTransform(S, 0, 0, S, 0, 0);
   if (state === 'ending') drawEnding(); else drawScene();
-  post(); glow();
+  post(); glow(); syncTouchUI();
   // if 3x can't hold 60 fps on this machine, settle at 2x
   if (S === 3 && checked < 180) { checked++; if (performance.now() - t0 > 14) slow++; if (checked === 180 && slow > 60) { setScale(2); rowOff = new Int16Array(BH); } }
   requestAnimationFrame(loop);
