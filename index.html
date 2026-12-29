@@ -5,6 +5,13 @@
 <script src="https://sardistic.com/wp-content/sardize/transit.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ANVIL">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-512.png">
 <title>ANVIL</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script defer data-cfasync="false" src="https://analytics.sardistic.com/script.js" data-website-id="19f258b6-2f38-473f-8edc-cbdb82181854" data-domains="anvil.sardistic.com"></script>
@@ -20,7 +27,7 @@
     box-shadow:inset 0 0 60px rgba(0,0,0,.6)}
   #help{position:fixed;left:10px;bottom:8px;font-size:11px;letter-spacing:.15em;opacity:.45;user-select:none}
   /* touch: controls overlay the corners in landscape, sit below the picture in portrait */
-  #touch,#nameform{display:none}
+  #touch,#nameform,#hint{display:none}
   body.touch{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   body.touch #help{display:none}
   body.touch:not(.ending) #touch{display:block}
@@ -34,15 +41,24 @@
   #acts button{width:76px;height:76px;border-radius:50%}
   #acts #tjump{margin-bottom:22px}
   #util{right:max(10px,env(safe-area-inset-right));top:max(9vh,env(safe-area-inset-top));gap:8px}
-  #util button{height:40px;min-width:64px;padding:0 8px;font-size:11px}
+  #util button{height:40px;min-width:58px;padding:0 6px;font-size:11px}
   #touch .on{background:#fff!important;color:#000!important}
   body.naming #nameform{display:flex;position:absolute;z-index:2;left:50%;top:16%;height:17.5%;max-height:52px;width:min(300px,80%);transform:translateX(-50%)}
   #nameform input{flex:1;min-width:0;box-sizing:border-box;font:bold 16px "Courier New",monospace;letter-spacing:.1em;text-align:center;text-transform:uppercase;color:#fff;background:#000;border:0;border-radius:0;padding:0 8px;margin:0;outline:0;user-select:text;-webkit-user-select:text}
   #nameform button{width:72px;color:#000;background:#fff;border:2px solid #000}
   /* the sardistic.com badge defaults to bottom left, under the thumb: a link there would end the run */
   body.touch [data-sgs-badge]{bottom:auto!important;left:max(10px,env(safe-area-inset-left))!important;top:max(9vh,env(safe-area-inset-top))!important}
+  /* the badge is just the eye until tapped, then opens to its full label */
+  [data-sgs-badge]{padding:5px!important;gap:0!important}
+  [data-sgs-badge] [data-sgs-eye]{width:30px!important;height:30px!important;flex:none}
+  [data-sgs-badge] span{max-width:0;overflow:hidden;opacity:0;transition:max-width .25s,opacity .2s}
+  [data-sgs-badge].open{padding-right:14px!important;gap:9px!important}
+  [data-sgs-badge].open span{max-width:160px;opacity:1}
+  #hint{position:absolute;top:100%;left:0;right:0;padding:14px 12px;text-align:center;font-size:12px;line-height:1.5;letter-spacing:.1em;background:#000}
+  #hint.show{display:block}
   body.soft #c{image-rendering:auto} /* shrunk below 1:1, hard pixels turn the dither into a checkerboard */
   @media (max-width:374px){#pad i{width:58px} #acts{gap:8px} #acts button{width:66px;height:66px}}
+  @media (orientation:landscape){#hint{top:auto;bottom:0;z-index:3}}
   @media (orientation:portrait){
     body.touch #wrap{top:calc(56px + env(safe-area-inset-top));bottom:calc(150px + env(safe-area-inset-bottom))}
     #pad{bottom:calc(32px + env(safe-area-inset-bottom))}
@@ -55,13 +71,14 @@
 <body>
 <div id="wrap"><div id="screen"><canvas id="c"></canvas><canvas id="fx"></canvas><div id="crt"></div>
 <form id="nameform"><input id="namein" maxlength="12" placeholder="YOUR NAME" aria-label="Your name" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="submit">SAVE</button></form>
+<div id="hint" role="status"></div>
 </div></div>
 <div id="touch">
-  <div id="util"><button id="ttilt" type="button" tabindex="-1" aria-pressed="false">TILT</button><button id="tmute" type="button" tabindex="-1">MUTE</button><button id="trestart" type="button" tabindex="-1">RESTART</button></div>
+  <div id="util"><button id="tfull" type="button" tabindex="-1">FULL</button><button id="ttilt" type="button" tabindex="-1" aria-pressed="false">TILT</button><button id="tmute" type="button" tabindex="-1">MUTE</button><button id="trestart" type="button" tabindex="-1">RESTART</button></div>
   <div id="pad" aria-label="Move left or right"><i>&lt;</i><i>&gt;</i></div>
   <div id="acts"><button id="tdash" type="button" tabindex="-1">DASH</button><button id="tjump" type="button" tabindex="-1">JUMP</button></div>
 </div>
-<div id="help">&larr;&rarr; / A D MOVE &nbsp; SPACE JUMP &nbsp; SHIFT / X DASH &nbsp; M MUTE &nbsp; R RESTART</div>
+<div id="help">&larr;&rarr; / A D MOVE &nbsp; SPACE JUMP &nbsp; SHIFT / X DASH &nbsp; M MUTE &nbsp; F FULL SCREEN &nbsp; R RESTART</div>
 <script data-cfasync="false">
 // ================================================================
 //  ANVIL - a short monochrome walk toward the upload.
@@ -105,36 +122,62 @@ addEventListener('keydown', e => {
     else if (e.key.length === 1 && /[a-z0-9 _.\-]/i.test(e.key) && nameBuf.length < 12) nameBuf += e.key.toUpperCase();
     e.preventDefault(); return;
   }
+  if (k === 'f' && !e.repeat && !e.ctrlKey && !e.metaKey) toggleFull();
   if (k === 'r' && !(state === 'ending' && endPhase === 'sending')) reset(true);
   startAudio();
 });
 addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') setTouch(true);
-  if (e.target.closest && e.target.closest('#util,#nameform')) return;
+  if (e.target.closest && e.target.closest('#util,#nameform,[data-sgs-badge]')) return;
   if (touchMode && state === 'ending' && endPhase === 'board' && performance.now() - boardAt > 700) reset(true);
   anyKey = true; startAudio();
 });
 const left  = () => keys['arrowleft'] || keys['a'] || touch.left || (tilt.dir < 0 && !touch.right);
 const right = () => keys['arrowright'] || keys['d'] || touch.right || (tilt.dir > 0 && !touch.left);
-const jumpK = () => keys[' '] || keys['arrowup'] || keys['w'] || touch.jump;
+const jumpK = () => keys[' '] || keys['arrowup'] || keys['w'] || touch.jump || tilt.hold > 0;
 
-// ---------- tilt: lean the phone to walk, lean further to walk faster ----------
-// Uses gravity along the screen's horizontal axis, so it reads the same in portrait and either landscape.
-const tilt = { on: false, dir: 0, amt: 0, seen: false };
+// ---------- motion: gravity on the screen's own axes, so portrait and both landscapes read the same ----------
+// sense drives the weather and depth whenever the sensor is available; TILT also hands it the walking and jumping
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const sense = { seen: false, tx: 0, ty: 0, x: 0, y: 0, rest: null, hist: [] }; // x, y: eased -1..1
+const tilt = { on: false, dir: 0, amt: 0, hold: 0, armed: true, last: 0 };
 const TILT_START = 7, TILT_STOP = 4, TILT_FULL = 20; // degrees; start > stop so it does not flutter
+const FLICK_DEG = 12, FLICK_MS = 130, FLICK_REST = 4, FLICK_GAP = 380; // a jump is a 12 degree snap inside 130 ms
 function screenAngle() { const o = screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
 function onTilt(e) {
   if (e.beta === null || e.gamma === null) return;
-  tilt.seen = true;
-  const k = Math.PI / 180, b = e.beta * k, g = e.gamma * k, a = screenAngle() * k;
-  const x = Math.cos(b) * Math.sin(g) * Math.cos(a) + Math.sin(b) * Math.sin(a); // "down" projected on screen-right
-  const lean = Math.asin(Math.max(-1, Math.min(1, x))) / k, m = Math.abs(lean), s = Math.sign(lean);
-  tilt.dir = m > TILT_START || (m > TILT_STOP && s === tilt.dir) ? s : 0;
+  sense.seen = true;
+  const k = Math.PI / 180, b = e.beta * k, g = e.gamma * k, a = screenAngle() * k, t = performance.now();
+  const dx = Math.cos(b) * Math.sin(g), dy = -Math.sin(b), dz = -Math.cos(b) * Math.cos(g); // "down" in phone axes
+  const right = dx * Math.cos(a) - dy * Math.sin(a), up = dx * Math.sin(a) + dy * Math.cos(a);
+  const lean = Math.asin(Math.max(-1, Math.min(1, right))) / k, pitch = Math.atan2(-up, -dz) / k; // pitch: 0 flat, 90 upright
+  const m = Math.abs(lean), s = Math.sign(lean), wrap = d => ((d + 540) % 360) - 180;
+  sense.tx = Math.max(-1, Math.min(1, lean / 25));
+  // depth is relative to however the phone is being held, which is learned slowly
+  if (sense.rest === null) sense.rest = pitch; sense.rest += wrap(pitch - sense.rest) * 0.01;
+  sense.ty = Math.max(-1, Math.min(1, wrap(pitch - sense.rest) / 20));
+  tilt.dir = tilt.on && (m > TILT_START || (m > TILT_STOP && s === tilt.dir)) ? s : 0;
   tilt.amt = Math.min(1, m / TILT_FULL);
+  // flick: a quick snap of the top edge, back or up. The swing home does not count: it re-arms only once the phone settles.
+  // Sensors go quiet while the phone is still, so silence counts as settled and the last angle is held until the next reading.
+  const h = sense.hist, quiet = h.length ? t - h[h.length - 1][0] : 0;
+  if (quiet > FLICK_GAP) tilt.armed = true;
+  h.push([t, pitch]); while (h.length > 2 && t - h[1][0] > FLICK_MS) h.shift();
+  let move = 0; for (const q of h) move = Math.max(move, Math.abs(wrap(pitch - q[1])));
+  if (!tilt.on || m > 65) return;
+  if (tilt.armed && move > FLICK_DEG) { tilt.armed = false; tilt.last = t; jumpBuf = 8; tilt.hold = 18; }
+  else if (!tilt.armed && move < FLICK_REST && t - tilt.last > FLICK_GAP) tilt.armed = true;
 }
+// safe to call any time: iOS just stays silent until permission is given, so attach again after that
+function listenMotion() { removeEventListener('deviceorientation', onTilt); addEventListener('deviceorientation', onTilt); }
+function resetFlick() { sense.hist.length = 0; sense.rest = null; tilt.armed = false; tilt.last = performance.now(); } // turning the phone is not a jump
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', resetFlick);
+addEventListener('orientationchange', resetFlick);
+function easeSense() { const on = calm.matches ? 0 : 1; sense.x += (sense.tx * on - sense.x) * 0.08; sense.y += (sense.ty * on - sense.y) * 0.08; if (tilt.hold > 0) tilt.hold--; }
+const depth = z => sense.x * (1 - z) * 18; // far layers slide more than near ones; z = 1 (the street) never moves
 function tiltLabel(t) { const b = $('ttilt'); b.textContent = t || 'TILT'; b.classList.toggle('on', tilt.on); b.setAttribute('aria-pressed', tilt.on); }
-function tiltOff(msg) { tilt.on = false; tilt.dir = 0; removeEventListener('deviceorientation', onTilt); tiltLabel(msg); if (msg) setTimeout(tiltLabel, 2000); }
+function tiltOff(msg) { tilt.on = false; tilt.dir = 0; tilt.hold = 0; tiltLabel(msg); if (msg) setTimeout(tiltLabel, 2000); }
 async function toggleTilt() {
   if (tilt.on) return tiltOff();
   const D = window.DeviceOrientationEvent;
@@ -142,15 +185,50 @@ async function toggleTilt() {
   // iOS asks the player, and only allows asking from inside a tap
   if (D.requestPermission) { try { if (await D.requestPermission() !== 'granted') return tiltOff('DENIED'); } catch (e) { return tiltOff('DENIED'); } }
   if (tilt.on) return;
-  tilt.on = true; tilt.seen = false; tiltLabel(); addEventListener('deviceorientation', onTilt);
-  setTimeout(() => { if (tilt.on && !tilt.seen) tiltOff('NO SENSOR'); }, 1500);
+  resetFlick(); tilt.on = true; tiltLabel(); listenMotion();
+  setTimeout(() => { if (tilt.on && !sense.seen) tiltOff('NO SENSOR'); }, 1500);
 }
+
+// ---------- full screen, turned to landscape where the browser allows it ----------
+const root = document.documentElement, fullEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen);
+const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+let autoFull = true, hintT = 0;
+function hint(t, ms) { clearTimeout(hintT); $('hint').textContent = t; $('hint').classList.toggle('show', !!t); if (t && ms) hintT = setTimeout(() => hint(''), ms); }
+async function enterFull() {
+  if (!canFull) return false;
+  try { await (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen()); } catch (e) { return false; }
+  if (touchMode) { try { await screen.orientation.lock('landscape'); } catch (e) { if (innerHeight > innerWidth) hint('TURN YOUR PHONE SIDEWAYS FOR A BIGGER PICTURE', 5000); } }
+  return true;
+}
+function toggleFull() {
+  autoFull = false; // from here on it is the player's choice
+  if (fullEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (canFull) enterFull(); else hint('FOR FULL SCREEN: SHARE, THEN ADD TO HOME SCREEN', 6000);
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(n => document.addEventListener(n, () => { $('tfull').textContent = fullEl() ? 'EXIT' : 'FULL'; if (!fullEl()) autoFull = false; }));
+// the tap that starts the game also opens it up, once; leaving full screen is respected
+addEventListener('pointerup', e => {
+  if (e.pointerType !== 'touch' || !autoFull || (e.target.closest && e.target.closest('#util,#nameform,[data-sgs-badge]'))) return;
+  autoFull = false; if (fullEl() || installed()) return;
+  if (canFull) enterFull(); else if (innerHeight > innerWidth) hint('TURN YOUR PHONE SIDEWAYS FOR A BIGGER PICTURE', 5000);
+});
+
+// ---------- the sardistic.com eye: first tap opens the label, the second follows the link ----------
+let badgeT = 0;
+function closeBadge() { clearTimeout(badgeT); const b = document.querySelector('[data-sgs-badge].open'); if (b) b.classList.remove('open'); }
+addEventListener('click', e => { // on window, capturing: runs before the transit script's own link handler
+  const b = e.target.closest && e.target.closest('[data-sgs-badge]');
+  if (!b) return closeBadge();
+  if (b.classList.contains('open')) return;
+  e.preventDefault(); e.stopPropagation(); b.classList.add('open'); badgeT = setTimeout(closeBadge, 5000);
+}, true);
 
 // ---------- touch: the last device used decides which controls are shown ----------
 const $ = id => document.getElementById(id), nameIn = $('namein'), pad = $('pad');
 const touch = { left: false, right: false, jump: false };
 let touchMode = false, boardAt = 0, restartArmed = 0;
-function setTouch(on) { if (on === touchMode) return; touchMode = on; document.body.classList.toggle('touch', on); if (!on) { releaseTouch(); if (tilt.on) tiltOff(); } }
+function setTouch(on) { if (on === touchMode) return; touchMode = on; document.body.classList.toggle('touch', on); if (!on) { releaseTouch(); if (tilt.on) tiltOff(); } else listenMotion(); }
 // one pad, split down the middle: a thumb can slide between left and right without lifting
 const padPtrs = new Map();
 function padUpdate() {
@@ -171,6 +249,8 @@ holdButton($('tdash'), () => { dashBuf = 8; }, () => {});
 function releaseTouch() { padPtrs.clear(); padUpdate(); touch.jump = false; }
 [pad, $('acts')].forEach(el => el.addEventListener('touchstart', e => e.preventDefault(), { passive: false })); // no magnifier or double-tap zoom
 addEventListener('contextmenu', e => { if (touchMode && e.target !== nameIn) e.preventDefault(); });
+$('tfull').addEventListener('click', e => { e.currentTarget.blur(); toggleFull(); });
+if (!canFull && installed()) $('tfull').style.display = 'none';
 $('ttilt').addEventListener('click', e => { e.currentTarget.blur(); toggleTilt(); });
 $('tmute').addEventListener('click', e => { toggleMute(); e.currentTarget.blur(); });
 // restart sits near the thumbs, so it takes two taps
@@ -194,7 +274,7 @@ function resumeAudio() { if (AC && AC.state !== 'running' && !document.hidden) A
 ['pointerup', 'touchend', 'click', 'keydown'].forEach(n => addEventListener(n, resumeAudio));
 addEventListener('blur', () => { releaseTouch(); for (const k in keys) keys[k] = false; });
 document.addEventListener('visibilitychange', () => {
-  releaseTouch();
+  releaseTouch(); resetFlick();
   if (document.hidden) { if (AC) AC.suspend().catch(() => {}); }
   else { lastBeatTime = performance.now(); resumeAudio(); } // do not replay the beats missed while away
 });
@@ -468,15 +548,15 @@ function update() {
       if (act >= 2) { arp(t, beatN * 2); arp(t + bi / 2000, beatN * 2 + 1); }
     }
   }
-  glitch *= 0.88; shake *= 0.8;
+  glitch *= 0.88; shake *= 0.8; easeSense();
   scoreUpdate();
 
   // ambient
   cars.forEach(c => { c.x += c.v; if (c.x > LEVEL_END + 400) c.x = -400; if (c.x < -400) c.x = LEVEL_END + 400; });
-  rain.forEach(r => { r.y += r.v; r.x -= r.v * 0.25 + P.vx * 0.3; if (r.y > H) { r.y = -12; r.x = rnd() * (W + 40); } if (r.x < -10) r.x += W + 20; });
+  rain.forEach(r => { r.y += r.v; r.x += r.v * (0.6 * sense.x - 0.25) - P.vx * 0.3; if (r.y > H) { r.y = -12; r.x = rnd() * (W + 40); } if (r.x < -10) r.x += W + 20; else if (r.x > W + 40) r.x -= W + 50; });
   if (frames % 5 === 0) grates.forEach(g => { if (Math.abs(g.x - cam) < 600) smoke.push({ x: g.x + R(-4, 4), y: GROUND - 1, r: 2, vy: -0.5, vx: R(-0.05, 0.1), life: 0.6 }); });
   if (frames % 8 === 0) stacks.forEach(s => { if (Math.abs(s.x - cam) < 700) smoke.push({ x: s.x, y: s.y, r: 3, vy: -0.3, vx: R(-0.1, 0.2), life: 1 }); });
-  for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.x += s.vx + 0.12; s.y += s.vy; s.r += 0.1; s.life -= 0.007; if (s.life <= 0) smoke.splice(i, 1); }
+  for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.x += s.vx + 0.12 - sense.x * 0.8 * (1.3 - s.life); s.y += s.vy * (1 - Math.abs(sense.x) * 0.35 + sense.y * 0.5); s.r += 0.1 + Math.abs(sense.y) * 0.04; s.life -= 0.007; if (s.life <= 0) smoke.splice(i, 1); }
   for (let i = bursts.length - 1; i >= 0; i--) { const b = bursts[i]; b.x += b.vx; b.y += b.vy; b.vy += 0.06; b.life -= 0.03; if (b.life <= 0) bursts.splice(i, 1); }
   const sweep = assisted() ? 0.013 : 0.02;
   drones.forEach(d => { if (d.dead) { if (d.fall < GROUND - 8 - d.y) d.fall += 3; } else d.ph += sweep; });
@@ -609,7 +689,7 @@ function update() {
 // ---------- drawing ----------
 function line(x1, y1, x2, y2, shade, w) { ctx.strokeStyle = G(shade); ctx.lineWidth = w || 0.5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
 function drawBuildings(list, z, shade, winShade, edge) {
-  const ox = cam * z;
+  const ox = cam * z - depth(z);
   for (const b of list) {
     const sx = b.x - ox; if (sx + b.w < -20 || sx > W + 20) continue;
     const top = GROUND - b.h;
@@ -676,11 +756,11 @@ function drawScene() {
   sky.addColorStop(0, G(70)); sky.addColorStop(0.45, G(235)); sky.addColorStop(1, G(255));
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
   // moon behind the skyline
-  const mx = 300 - cam * 0.05; ctx.fillStyle = G(250); ctx.beginPath(); ctx.arc(mx, 48, 26, 0, 7); ctx.fill();
-  ctx.strokeStyle = G(90); ctx.lineWidth = 0.5; ctx.stroke(); ctx.fillStyle = G(200); ctx.beginPath(); ctx.arc(mx - 8, 40, 5, 0, 7); ctx.arc(mx + 9, 55, 3, 0, 7); ctx.fill();
+  const mx = 300 - cam * 0.05 + depth(-0.4), my = sense.y * 9; ctx.fillStyle = G(250); ctx.beginPath(); ctx.arc(mx, 48 + my, 26, 0, 7); ctx.fill();
+  ctx.strokeStyle = G(90); ctx.lineWidth = 0.5; ctx.stroke(); ctx.fillStyle = G(200); ctx.beginPath(); ctx.arc(mx - 8, 40 + my, 5, 0, 7); ctx.arc(mx + 9, 55 + my, 3, 0, 7); ctx.fill();
 
   // hologram head over act III
-  const hx = W * 0.5 + (4500 - cam) * 0.25;
+  const hx = W * 0.5 + (4500 - cam) * 0.25 + depth(0.25);
   if (hx > -150 && hx < W + 150) {
     ctx.fillStyle = G(215); ctx.beginPath(); ctx.ellipse(hx, 70, 48, 58, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = G(0); ctx.lineWidth = 0.5; ctx.stroke();
@@ -698,20 +778,20 @@ function drawScene() {
     for (let i = 0; i < 5; i++) line(hx - 60 + i * 30, 0, hx - 60 + i * 30, 130, 120);
   }
 
-  cars.forEach(c => { if (c.z < 0.5) { const sx = c.x - cam * 0.3; ctx.fillStyle = G(110); ctx.fillRect(sx, c.y, c.len * 0.6, 1.5); } });
+  cars.forEach(c => { if (c.z < 0.5) { const sx = c.x - cam * 0.3 + depth(0.3); ctx.fillStyle = G(110); ctx.fillRect(sx, c.y, c.len * 0.6, 1.5); } });
   drawBuildings(far, 0.3, 150, 150);
   smoke.forEach(s => { const sx = s.x - cam; ctx.fillStyle = G(150 + 90 * (1 - s.life)); ctx.beginPath(); ctx.arc(sx, s.y, s.r, 0, 7); ctx.fill(); ctx.strokeStyle = G(60); ctx.lineWidth = 0.4; ctx.stroke(); });
   drawBuildings(mid, 0.6, 55, 235, 160);
 
   billboards.forEach(b => {
-    const sx = b.x - cam * b.z; if (sx + b.w < 0 || sx > W) return;
+    const sx = b.x - cam * b.z + depth(b.z); if (sx + b.w < 0 || sx > W) return;
     ctx.fillStyle = G(255); ctx.fillRect(sx - 1, b.y - 1, b.w + 2, b.h + 2);
     ctx.fillStyle = G(0); ctx.fillRect(sx, b.y, b.w, b.h);
     ctx.fillRect(sx + b.w / 2 - 1, b.y + b.h, 2, GROUND - b.y - b.h);
     text(b.t, sx + b.w / 2, b.y + (b.big ? 5 : 6), b.big ? 18 : 11, 255, 'center');
   });
 
-  cars.forEach(c => { if (c.z >= 0.5) drawCar(c.x - cam * 0.8, c.y + 20, c.len, 4, c.v); });
+  cars.forEach(c => { if (c.z >= 0.5) drawCar(c.x - cam * 0.8 + depth(0.8), c.y + 20, c.len, 4, c.v); });
   drawBuildings(near, 1, 0, 255, 255);
   // wires
   ctx.strokeStyle = G(0); ctx.lineWidth = 0.5;
@@ -823,7 +903,7 @@ function drawScene() {
   bursts.forEach(b => { ctx.fillStyle = G(b.shade); ctx.fillRect(b.x - cam - 1, b.y - 1, 2, 2); });
   // rain
   ctx.strokeStyle = G(170); ctx.lineWidth = 0.4; ctx.beginPath();
-  rain.forEach(r => { ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - r.l * 0.25, r.y + r.l); }); ctx.stroke();
+  rain.forEach(r => { ctx.moveTo(r.x, r.y); ctx.lineTo(r.x + r.l * (0.6 * sense.x - 0.25), r.y + r.l); }); ctx.stroke();
 
   if (state !== 'ending') {
     trail.forEach(t => drawPlayer(t.x + 5 - cam, t.y, 1, 255 - t.life * 120, t.walk, t.face, true));

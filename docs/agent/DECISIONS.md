@@ -18,5 +18,11 @@
 
 ## 2026-12-28 — Touch and tilt input
 - Phones are supported inside the same single file: HTML buttons over (landscape) or below (portrait) the canvas. The last input device used decides whether they show; desktop is unchanged.
-- Tilt is opt-in and steers only; jump and dash stay on buttons because motion gestures misfire. It uses gravity projected on the screen's horizontal axis rather than raw beta/gamma, so it is independent of screen rotation. The pad overrides it.
+- Tilt is opt-in. It steers, and (since the entry below) a quick flick jumps; dash stays on a button. It uses gravity projected on the screen's horizontal axis rather than raw beta/gamma, so it is independent of screen rotation. The pad overrides it.
 - Name entry on touch uses a real input field, since a canvas cannot open the on-screen keyboard.
+
+## 2026-12-28 — Full screen, install and motion
+- Full screen opens from the starting tap and is requested automatically only once; after that the player decides. Landscape is locked only where the browser allows it, never faked by rotating the page.
+- A manifest and one PNG icon were added because an installed page is the only full-screen route on iPhone. No service worker: updates must stay immediate.
+- A flick is a change of pitch over a short window and re-arms only after the phone settles, so the return swing is not a second jump. Weather and depth follow the lean even with TILT off, and respect reduced motion.
+- The sardistic.com badge is restyled from this page; the shared transit script is not changed.

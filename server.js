@@ -8,6 +8,8 @@ const PORT = Number(process.env.PORT || 80);
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'scores.db');
 const INDEX = path.join(__dirname, 'index.html');
 const FAVICON = path.join(__dirname, 'favicon.svg');
+const MANIFEST = path.join(__dirname, 'manifest.webmanifest');
+const ICON = path.join(__dirname, 'icon-512.png');
 const MAX_NAME = 12, TOP_N = 20, MAX_BODY = 2048, POST_INTERVAL_MS = 10000;
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -37,7 +39,7 @@ const SECURITY_HEADERS = {
   'Referrer-Policy': 'no-referrer',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   // the game is one inline script + inline styles; it only talks to its own origin
-  'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-inline' https://analytics.sardistic.com https://sardistic.com; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://analytics.sardistic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self' 'unsafe-inline' https://analytics.sardistic.com https://sardistic.com; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://analytics.sardistic.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
 };
 function send(res, code, headers, body) { res.writeHead(code, Object.assign({}, SECURITY_HEADERS, headers)); res.end(body); }
 function json(res, code, body) { send(res, code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, JSON.stringify(body)); }
@@ -84,8 +86,10 @@ async function handle(req, res) {
   }
   if (p === '/healthz' && read) return json(res, 200, { ok: true });
   if (read && (p === '/favicon.svg' || p === '/favicon.ico')) return sendFile(req, res, FAVICON, 'image/svg+xml', 'public, max-age=86400');
+  if (read && p === '/manifest.webmanifest') return sendFile(req, res, MANIFEST, 'application/manifest+json', 'no-cache');
+  if (read && p === '/icon-512.png') return sendFile(req, res, ICON, 'image/png', 'public, max-age=86400');
   if (read && (p === '/' || p === '/index.html')) return sendFile(req, res, INDEX, 'text/html; charset=utf-8', 'no-cache');
-  if (['/api/scores', '/', '/index.html', '/favicon.svg', '/favicon.ico', '/healthz'].includes(p)) {
+  if (['/api/scores', '/', '/index.html', '/favicon.svg', '/favicon.ico', '/manifest.webmanifest', '/icon-512.png', '/healthz'].includes(p)) {
     return send(res, 405, { 'Content-Type': 'text/plain', Allow: p === '/api/scores' ? 'GET, HEAD, POST' : 'GET, HEAD' }, 'method not allowed');
   }
   return send(res, 404, { 'Content-Type': 'text/plain' }, 'not found');
